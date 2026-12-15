@@ -1,0 +1,125 @@
+# DREADMOOR
+
+A fiendishly hard horror platformer in the spirit of the late-80s arcade
+knight-versus-the-undead games, rendered at Atari ST low resolution
+(320×200, 9-bit palette) with procedurally synthesised YM2149-style chip
+sound. Everything is original: sprites are hand-drawn character maps in
+`assets.py`, and every sound and tune is generated at start-up by `audio.py`.
+
+## Run it
+
+```sh
+uv run dreadmoor              # windowed, scales to fit your screen
+uv run dreadmoor --fullscreen # or press F11 / Alt+Enter at any time
+uv run dreadmoor --mute
+```
+
+Install it as a normal command with `uv tool install .`, then run `dreadmoor`.
+
+Requires Python 3.12+ and `pygame-ce` (installed by uv). Tested on Linux.
+
+### Application menu entry
+
+```sh
+tools/install-desktop.sh            # adds DREADMOOR (with icon) to your app launcher
+tools/install-desktop.sh --remove   # takes it out again
+```
+
+This writes `~/.local/share/applications/dreadmoor.desktop` and installs the
+icon at every standard size under `~/.local/share/icons/hicolor/`. The entry
+runs the game straight from this checkout, so re-run the script if you move
+the folder. The icon is pixel art drawn from the game's own sprites
+(`make_app_icon()` in `assets.py`); `tools/make_icon.py` renders it into
+`data/icons/`.
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Move / climb / crouch | Arrows or WASD | D-pad or left stick |
+| Jump | Z, Space, K | A (or Y) |
+| Throw weapon | X, Ctrl, J | B, X or RB |
+| Start / pause | Enter | Start |
+| Back / quit to title (from pause) | Esc | Back / Select |
+| Fullscreen | F11, Alt+Enter | |
+| Music / effects on-off | M / N | |
+
+Gamepads hot-plug. Any pad in SDL's controller database (Xbox, PlayStation,
+8BitDo, Switch Pro and most others) uses the standard layout. Unknown pads fall
+back to raw joystick mapping: button 0 jumps, buttons 1 and 2 fire, button 7
+or 9 is start.
+
+## The rules (no mercy)
+
+- **One hit takes your armour, the second kills you.** Armour turns up in chests.
+- **Jumps are committed.** Once you leave the ground you can't steer, and
+  walking off a ledge drops you straight down.
+- **Throwing on the ground roots you to the spot** for a moment.
+- Pits, bogs and spikes are instant death, armour or not. Getting knocked back
+  into one counts.
+- **3 knights. One checkpoint per stage** (the banner halfway). Dying sends you
+  back to it with fresh armour, but you lose your weapon and get the lance back.
+- 3:00 per stage. The time left at the end is paid out as a bonus.
+- Extra knight at 20,000 points, then every 50,000.
+- Beat the third stage and the curse starts again from stage 1: faster
+  enemies, tougher bosses and more spit.
+- Continuing resets your score to zero and restarts the current stage. The high
+  score table only remembers honest runs.
+
+## Weapons
+
+Weapons drop from chests and some enemies. Touching one swaps it in, so be
+careful what you walk into.
+
+| Weapon | Strengths | Weaknesses |
+|---|---|---|
+| **Lance** | Straight, fast, reliable all-rounder | Only 2 on screen, medium damage |
+| **Dagger** | Fastest rate of fire, 3 on screen | Weakest hit, short range |
+| **Axe** | Highest damage, pierces lines of enemies, arcs up into fliers, smashes enemy shots | Slow, one at a time, sails over low enemies right in front of you |
+| **Torch** | Leaves a fire on the ground that keeps burning anything that walks or rises through it | Short lob, useless against fliers, wasted over pits |
+| **Sickle** | Comes back to you, hits on the way out and back, smashes enemy shots | Short range, one at a time |
+
+Gravestones are solid. You can stand on them, and they stop your shots as well
+as the enemies'.
+
+## Enemies and bosses
+
+- **Zombies / ghouls** claw out of the ground around you and shamble about,
+  then sink back into the earth.
+- **Man-eating plants** are rooted in place and spit seeds in an arc. In the
+  Mire they spit three at a time.
+- **Carrion crows** wait on gravestones and swoop as you pass underneath.
+- **Bats** hang from the chapel roof and flutter after you.
+- **Stage 1: The Bone Warden.** Lobs bones, then leaps and slams the ground.
+- **Stage 2: Mother Maw.** Can only be hurt in the mouth while it is open.
+  Watch the ground for the green glint that comes just before her thorn vines.
+- **Stage 3: The Pale Abbot.** Teleports, sends homing skulls and calls down
+  hellfire. He can only be hurt while solid.
+
+## High scores
+
+The arcade-style top-ten table is saved in
+`~/.local/share/dreadmoor/hiscores.json` (honours `XDG_DATA_HOME`). Rendered
+music is cached in `~/.cache/dreadmoor/`.
+
+## Development
+
+```sh
+uv run python tools/mechanics.py          # headless checks: ladders, logs, pits, weapons, initials
+uv run python tools/autoplay.py OUTDIR    # bot plays all stages and saves screenshots
+```
+
+Both run headless (`SDL_VIDEODRIVER=dummy`). Point `XDG_DATA_HOME` at a temp
+directory so test runs don't write to your real high-score table.
+
+| Module | Contents |
+|---|---|
+| `config.py` | Resolution, physics, rules, palette |
+| `assets.py` | Sprite maps, bitmap font, procedural tiles and parallax backdrops |
+| `audio.py` | SFX synth and the three-voice music tracker |
+| `controls.py` | Keyboard and gamepad input |
+| `levels.py` | Stage layouts (builder API) |
+| `entities.py` | Knight, weapons, enemies, pickups |
+| `bosses.py` | The three bosses |
+| `world.py` | A stage in play: spawning, collisions, camera, HUD |
+| `screens.py` | Attract mode, high scores, initials entry, continue, ending |
