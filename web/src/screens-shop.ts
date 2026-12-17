@@ -303,7 +303,7 @@ export class PaidContinue extends Screen {
       g.change(new PayScreen(g, it, it.sats, (paid) => {
         if (paid) {
           g.audio.play("coin");
-          g.continueGame();
+          g.continueGame(true);
         } else {
           g.change(new PaidContinue(g, this.onTimeout));
         }
@@ -316,7 +316,7 @@ export class PaidContinue extends Screen {
     this.text(surf, "CONTINUE?", 44, PAL.Y, 2);
     this.text(surf, String(Math.max(0, this.count)), 76, PAL.R, 5);
     this.text(surf, `PRESS START - ${item("continue")!.sats} SATS`, 126, fdiv(this.t, 20) % 2 ? PAL.W : PAL.g);
-    this.text(surf, "SCORE RESETS - THE STAGE DOES NOT", 142, PAL.g);
+    this.text(surf, this.game.session.checkpoint ? "SCORE RESETS - START FROM THE CHECKPOINT" : "SCORE RESETS - THE STAGE DOES NOT", 142, PAL.g);
     this.text(surf, "BACK - GIVE UP", 160, PAL.g);
   }
 }

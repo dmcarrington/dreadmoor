@@ -17,6 +17,8 @@ export interface RunRecord {
   seed: number;
   stage: number;
   loop: number;
+  /** the credit began at the stage's checkpoint (a paid continue) */
+  checkpoint: boolean;
   /** held actions per 60 Hz step (bits 0-7, ACTIONS order); bit 8 = auto-pause */
   inputs: number[];
   score: number;
@@ -133,7 +135,8 @@ export class Game {
     rng.seed(seed);
     this.session.boosts = boosts;
     if (boosts.includes("boost:knights")) this.session.lives += 2;
-    this.recording = { v: 1, seed, stage: this.session.stage, loop: this.session.loop, inputs: [], boosts, receipts };
+    const { stage, loop, checkpoint } = this.session;
+    this.recording = { v: 1, seed, stage, loop, checkpoint, inputs: [], boosts, receipts };
   }
 
   /** a seed for a credit that boosts are about to be bought for */
@@ -199,11 +202,12 @@ export class Game {
     this.change(new screens.StageIntro(this));
   }
 
-  continueGame() {
+  /** carry on after a game over; a paid continue keeps the checkpoint if it was reached */
+  continueGame(keepCheckpoint = false) {
     const s = this.session;
     s.score = 0;
     s.lives = START_LIVES;
-    s.checkpoint = false;
+    if (!keepCheckpoint) s.checkpoint = false;
     s.nextExtra = FIRST_EXTRA;
     this.beginCredit();
     this.change(new screens.StageIntro(this));

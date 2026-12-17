@@ -66,6 +66,8 @@ export interface RunPayload {
   seed: number;
   stage: number;
   loop: number;
+  /** set when the credit began at the stage's checkpoint */
+  checkpoint?: boolean;
   inputs: string; // encodeInputs()
   score: number;
   label: string;
@@ -75,6 +77,7 @@ export interface RunPayload {
 
 export function toPayload(r: RunRecord): RunPayload {
   const p: RunPayload = { v: 1, seed: r.seed, stage: r.stage, loop: r.loop, inputs: encodeInputs(r.inputs), score: r.score, label: r.label };
+  if (r.checkpoint) p.checkpoint = true;
   if (r.boosts?.length) {
     p.boosts = r.boosts;
     p.receipts = r.receipts;
@@ -114,6 +117,7 @@ export function replayRun(p: RunPayload): ReplayResult {
   if (!Number.isInteger(p.seed) || p.seed < 0 || p.seed > 0xffffffff) return { ok: false, reason: "bad seed" };
   if (!Number.isInteger(p.stage) || p.stage < 0 || p.stage >= LEVEL_COUNT) return { ok: false, reason: "bad stage" };
   if (!Number.isInteger(p.loop) || p.loop < 0 || p.loop > 99) return { ok: false, reason: "bad loop" };
+  if (p.checkpoint !== undefined && typeof p.checkpoint !== "boolean") return { ok: false, reason: "bad checkpoint" };
   const boosts = p.boosts ?? [];
   if (!Array.isArray(boosts) || boosts.some((b) => !BOOSTS.includes(b)) || new Set(boosts).size !== boosts.length) {
     return { ok: false, reason: "bad boosts" };
@@ -129,6 +133,7 @@ export function replayRun(p: RunPayload): ReplayResult {
   const s = new Session();
   s.stage = p.stage;
   s.loop = p.loop;
+  s.checkpoint = p.checkpoint ?? false;
   game.session = s;
   game.beginCredit(p.seed, boosts);
   game.change(new StageIntro(game));

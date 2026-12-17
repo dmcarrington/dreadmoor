@@ -55,7 +55,7 @@ export interface ShopItem {
 }
 
 export const SHOP: ShopItem[] = [
-  { id: "continue", kind: "continue", name: "CONTINUE", sats: 21, blurb: "CARRY ON FROM THIS STAGE" },
+  { id: "continue", kind: "continue", name: "CONTINUE", sats: 21, blurb: "CARRY ON FROM THE LAST CHECKPOINT" },
   { id: "tip", kind: "tip", name: "TIP THE CRYPT-KEEPER", sats: 100, blurb: "SUPPORT THE GAME - EARNS A # ON THE BOARD" },
   { id: "skin:gold", kind: "skin", name: "GILDED ARMOUR", sats: 210, blurb: "KNIGHT COLOURS - FOR EVERY RUN" },
   { id: "skin:emerald", kind: "skin", name: "EMERALD ARMOUR", sats: 210, blurb: "KNIGHT COLOURS - FOR EVERY RUN" },

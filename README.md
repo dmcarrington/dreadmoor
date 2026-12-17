@@ -168,8 +168,9 @@ or 9 is start.
 - Extra knight at 20,000 points, then every 50,000.
 - Beat the third stage and the curse starts again from stage 1: faster
   enemies, tougher bosses and more spit.
-- Continuing resets your score to zero and restarts the current stage. The high
-  score table only remembers honest runs.
+- Continuing resets your score to zero and restarts the current stage. A paid
+  continue (web version) starts from the checkpoint if you had reached it. The
+  high score table only remembers honest runs.
 
 ## Weapons
 
