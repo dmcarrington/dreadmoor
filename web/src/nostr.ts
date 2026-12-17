@@ -143,7 +143,7 @@ export async function fetchBoard(limit = 10): Promise<BoardRow[]> {
 
 // ---- sharing a new best as a note ------------------------------------------
 
-/** the note text (shown on screen before posting) */
+/** the note text for a verified score (shown on screen before posting) */
 export const bestNoteText = (score: number) => `I reached a score of ${score} on Dreadmoor`;
 
 /** Publish a kind-1 note from the player, with the game's icon attached (the

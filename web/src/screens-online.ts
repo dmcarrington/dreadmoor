@@ -43,8 +43,9 @@ export class PostScore extends Screen {
   doneT = 0;
   ext = hasExtension();
   signer: Signer | null = null;
-  /** a new personal best: offer to share it as a note */
+  /** a verified score: offer to share it as a note */
   best = 0;
+  newBest = false;
   shareChoice = 0; // 0 yes, 1 no
 
   constructor(game: Game, public name: string, public run: RunRecord, public next: () => void) {
@@ -91,8 +92,11 @@ export class PostScore extends Screen {
     try {
       const signer = (this.signer = await getSigner());
       const res = await submitRun(this.run, this.name, signer);
-      if (res.ok && res.improved) {
+      if (res.ok) {
         this.best = res.score;
+        this.newBest = res.improved;
+      }
+      if (res.ok && res.improved) {
         this.lines = [["VERIFIED AND POSTED!", PAL.E], [`${pad(res.score, 7)} IS ON THE BOARD`, PAL.W]];
         this.game.audio.play("checkpoint");
         refreshBoard(true);
@@ -140,7 +144,7 @@ export class PostScore extends Screen {
       this.text(surf, ("CHECKING YOUR RUN" + dots).padEnd(20), 92, PAL.Y);
       if (this.ext) this.text(surf, "APPROVE THE REQUEST IN YOUR EXTENSION", 124, PAL.G);
     } else if (this.phase === "share") {
-      this.text(surf, "A NEW PERSONAL BEST!", 68, RAINBOW[fdiv(this.t, 6) % RAINBOW.length]);
+      if (this.newBest) this.text(surf, "A NEW PERSONAL BEST!", 68, RAINBOW[fdiv(this.t, 6) % RAINBOW.length]);
       this.text(surf, "SHARE IT AS A NOTE ON NOSTR?", 84, PAL.C);
       const blink = fdiv(this.t, 8) % 2 === 0;
       this.text(surf, (this.shareChoice === 0 ? ">" : " ") + " YES", 102, this.shareChoice === 0 && blink ? PAL.Y : PAL.W, 1, 110);
