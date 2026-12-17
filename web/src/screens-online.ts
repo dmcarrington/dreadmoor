@@ -5,6 +5,8 @@ import { fillAll, type Surf } from "./gfx.js";
 import type { Input } from "./input.js";
 import { fetchBoard, getSigner, hasExtension, shortNpub, submitRun, type BoardRow } from "./nostr.js";
 import { HowTo, ORDINALS, RAINBOW, Screen } from "./screens.js";
+import { PaidContinue, Shop } from "./screens-shop.js";
+import { paymentsReady } from "./zaps.js";
 import { fdiv } from "./util.js";
 
 const pad = (n: number, w: number) => String(n).padStart(w, "0");
@@ -135,10 +137,15 @@ export class GlobalBoard extends Screen {
       board.forEach((r, i) => {
         const col = i < 3 ? RAINBOW[(i + fdiv(this.t, 8)) % RAINBOW.length] : PAL.W;
         const name = this.game.fontSafe(r.name).padEnd(3).slice(0, 3);
-        const line = `${ORDINALS[i].padEnd(4)}  ${String(r.score).padStart(7)}  ${name}  ${r.stage.padEnd(4)} ${shortNpub(r.pubkey)}${r.guest ? "*" : ""}`;
+        const line = `${ORDINALS[i].padEnd(4)}  ${String(r.score).padStart(7)}  ${name}  ${r.stage.padEnd(4)} ${shortNpub(r.pubkey)}${r.guest ? "*" : ""}${r.supporter ? "#" : ""}${r.boosted ? "+" : ""}`;
         this.text(surf, line, 54 + i * 12, col);
       });
-      if (board.some((r) => r.guest)) this.text(surf, "* GUEST KEY", SCREEN_H - 24, PAL.g);
+      const legend = [
+        board.some((r) => r.guest) && "* GUEST KEY",
+        board.some((r) => r.supporter) && "# SUPPORTER", // the font's # is a heart
+        board.some((r) => r.boosted) && "+ BOOSTED",
+      ].filter(Boolean).join("   ");
+      if (legend) this.text(surf, legend, SCREEN_H - 24, PAL.g);
     } else if (boardState === "loading" || boardState === "idle") {
       this.text(surf, "ASKING THE RELAYS...", 90, PAL.C);
     } else if (boardState === "error") {
@@ -153,6 +160,9 @@ export class GlobalBoard extends Screen {
 export const online: Online = {
   postScreen: (game, name, run, next) => new PostScore(game, name, run, next),
   boardScreen: (game) => new GlobalBoard(game),
+  shopOpen: () => paymentsReady(),
+  shopScreen: (game, back) => (paymentsReady() ? new Shop(game, back) : null),
+  continueScreen: (game, onTimeout) => (paymentsReady() ? new PaidContinue(game, onTimeout) : null),
 };
 
 /** fetch the board early so the attract loop has it ready */

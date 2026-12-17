@@ -33,3 +33,49 @@ export const NAME_RE = /^[A-Z.\-! ?]{3}$/;
 
 /** the score server's path (same origin as the game) */
 export const SCORE_API = "/api/score";
+
+// ---- payments (NIP-57 zaps to GAME_PUBKEY) ----------------------------------
+
+/** Lightning address that receives zaps (must support Nostr zaps).
+Empty: payments are off, continues are free, the shop is hidden. */
+export const LIGHTNING_ADDRESS = env("VITE_LIGHTNING_ADDRESS") || "";
+
+/** the zap proxy (LNURL requests go through the server to avoid CORS) */
+export const ZAP_API = "/api/zap";
+
+export type ItemKind = "continue" | "tip" | "skin" | "boost";
+
+export interface ShopItem {
+  id: string;
+  kind: ItemKind;
+  name: string;
+  /** price in sats; tips use the chosen amount */
+  sats: number;
+  blurb: string;
+}
+
+export const SHOP: ShopItem[] = [
+  { id: "continue", kind: "continue", name: "CONTINUE", sats: 21, blurb: "CARRY ON FROM THIS STAGE" },
+  { id: "tip", kind: "tip", name: "TIP THE CRYPT-KEEPER", sats: 100, blurb: "SUPPORT THE GAME - EARNS A # ON THE BOARD" },
+  { id: "skin:gold", kind: "skin", name: "GILDED ARMOUR", sats: 210, blurb: "KNIGHT COLOURS - FOR EVERY RUN" },
+  { id: "skin:emerald", kind: "skin", name: "EMERALD ARMOUR", sats: 210, blurb: "KNIGHT COLOURS - FOR EVERY RUN" },
+  { id: "skin:shadow", kind: "skin", name: "SHADOW ARMOUR", sats: 210, blurb: "KNIGHT COLOURS - FOR EVERY RUN" },
+  { id: "boost:knights", kind: "boost", name: "+2 KNIGHTS", sats: 50, blurb: "NEXT CREDIT ONLY - MARKED + ON THE BOARD" },
+  { id: "boost:dagger", kind: "boost", name: "DAGGER START", sats: 50, blurb: "NEXT CREDIT ONLY - MARKED + ON THE BOARD" },
+];
+
+export const TIP_AMOUNTS = [21, 100, 1000, 5000];
+
+export const item = (id: string) => SHOP.find((i) => i.id === id);
+
+/** tag on our zap requests: ["dreadmoor", item id, credit seed (boosts only)] */
+export const ZAP_TAG = "dreadmoor";
+
+/** millisats in a BOLT11 invoice's amount, or null if it has none */
+export function bolt11Msats(pr: string): number | null {
+  const m = /^ln(bcrt|bc|tbs|tb|sb)(\d+)([munp]?)1/i.exec(pr);
+  if (!m) return null;
+  const n = Number(m[2]);
+  const mult = { m: 1e8, u: 1e5, n: 100, p: 0.1, "": 1e11 }[m[3].toLowerCase() as "m" | "u" | "n" | "p" | ""];
+  return Math.round(n * mult);
+}

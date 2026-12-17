@@ -108,6 +108,8 @@ export interface BoardRow {
   stage: string;
   pubkey: string;
   guest: boolean;
+  boosted: boolean;
+  supporter: boolean;
 }
 
 let pool: SimplePool | null = null;
@@ -124,7 +126,17 @@ export async function fetchBoard(limit = 10): Promise<BoardRow[]> {
     if (!pubkey || !Number.isFinite(score)) continue;
     const prev = byPlayer.get(pubkey);
     if (prev && prev.at >= ev.created_at) continue;
-    byPlayer.set(pubkey, { name: (t("name") || "???").slice(0, 3), score, stage: t("stage") || "?", pubkey, guest: t("guest") === "1", at: ev.created_at });
+    byPlayer.set(pubkey, {
+      name: (t("name") || "???").slice(0, 3), score, stage: t("stage") || "?", pubkey,
+      guest: t("guest") === "1", boosted: !!t("boosts"), supporter: false, at: ev.created_at,
+    });
   }
-  return [...byPlayer.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+  const rows = [...byPlayer.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+  try {
+    // players who have zapped the game get a + (checked against the zap service's signature)
+    const { supporters } = await import("./zaps.js");
+    const sup = await supporters(rows.map((r) => r.pubkey));
+    for (const r of rows) r.supporter = sup.has(r.pubkey);
+  } catch { /* the board still works without the marks */ }
+  return rows;
 }

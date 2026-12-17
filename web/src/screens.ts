@@ -65,8 +65,12 @@ export class Title extends Screen {
   update(inp: Input) {
     super.update(inp);
     const pad = inp.pads()[0];
+    const shop = this.game.online?.shopOpen() && (inp.keyTapped("KeyS") || inp.pressed("back"));
     if (pad && inp.keyTapped("KeyC")) {
       this.game.change(new PadSetup(this.game, pad));
+    } else if (shop) {
+      this.game.audio.play("select");
+      this.game.change(this.game.online!.shopScreen(this.game, () => this.game.toTitle())!);
     } else if (this.startPressed(inp) && this.t > 10) {
       this.game.audio.play("coin");
       this.game.newGame();
@@ -103,6 +107,9 @@ export class Title extends Screen {
     blit(surf, tiles.get(`${GRAVE}:top`)!, 270, ground - 16);
     blit(surf, spr.get("crow_perch", 0, true), 270, ground - 28);
     this.text(surf, "(C) 2026 GRAVESIDE SOFTWORKS", 146, PAL.G);
+    if (this.game.online?.shopOpen()) {
+      this.text(surf, this.game.inp.pads().length ? "S / BACK - SHOP" : "S - SHOP", 158, PAL.Y);
+    }
   }
 }
 
@@ -245,7 +252,7 @@ export class GameOver extends Screen {
       // initials for the local table, or for the online board when it's there to post to
       const canPost = !!g.online && !!g.lastRun && g.session.score > 0;
       if (canPost || g.scores.qualifies(g.session.score)) g.change(new NameEntry(g));
-      else g.change(new Continue(g));
+      else g.change(g.continueOffer());
     }
   }
 
@@ -322,8 +329,8 @@ export class NameEntry extends Screen {
     const score = g.session.score;
     const idx = g.scores.qualifies(score) ? g.scores.insert(name, score, g.session.stageLabel()) : null;
     const next = () => {
-      if (idx !== null) g.change(new HiScoreScreen(g, false, idx, () => g.change(new Continue(g))));
-      else g.change(new Continue(g));
+      if (idx !== null) g.change(new HiScoreScreen(g, false, idx, () => g.change(g.continueOffer())));
+      else g.change(g.continueOffer());
     };
     if (g.online && g.lastRun && score > 0) g.change(g.online.postScreen(g, name, g.lastRun, next));
     else next();

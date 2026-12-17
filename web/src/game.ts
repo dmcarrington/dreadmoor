@@ -21,7 +21,19 @@ export interface RunRecord {
   inputs: number[];
   score: number;
   label: string;
+  /** paid boosts and the zap receipts that paid for them */
+  boosts: string[];
+  receipts: string[];
 }
+
+/** a credit paid for in advance (boosts are bought for a known seed) */
+export interface PaidCredit {
+  seed: number;
+  boosts: string[];
+  receipts: string[];
+}
+
+export const BOOSTS = ["boost:knights", "boost:dagger"];
 
 export const AUTOPAUSE_BIT = 1 << 8;
 
@@ -32,6 +44,12 @@ export interface Online {
   postScreen(game: Game, name: string, run: RunRecord, next: () => void): screens.Screen;
   /** the global board page of the attract loop */
   boardScreen(game: Game): screens.Screen;
+  /** is the shop open (payments set up and reachable)? */
+  shopOpen(): boolean;
+  /** the shop, or null when payments are off */
+  shopScreen(game: Game, back: () => void): screens.Screen | null;
+  /** a paid continue offer, or null for the free one */
+  continueScreen(game: Game, onTimeout: () => void): screens.Screen | null;
 }
 
 export interface GameDeps {
@@ -49,6 +67,8 @@ export class Session {
   loop = 0;
   checkpoint = false;
   nextExtra = FIRST_EXTRA;
+  /** paid boosts for the current credit ("boost:knights", "boost:dagger") */
+  boosts: string[] = [];
 
   stageLabel() {
     return `${this.loop + 1}-${this.stage + 1}`;
@@ -84,6 +104,8 @@ export class Game {
   private setupOffered = new Set<string>();
   /** the credit being played, recorded step by step */
   recording: Omit<RunRecord, "score" | "label"> | null = null;
+  /** boosts bought in the shop, applied to the next credit */
+  nextCredit: PaidCredit | null = null;
   /** the last credit that reached game over */
   lastRun: RunRecord | null = null;
   private pendingPause = false;
@@ -98,9 +120,26 @@ export class Game {
   }
 
   /** start recording a credit (new game or continue) with a fresh seed */
-  beginCredit(seed = (Math.random() * 4294967296) >>> 0) {
+  beginCredit(seed = (Math.random() * 4294967296) >>> 0, boosts: string[] = [], receipts: string[] = []) {
+    const paid = this.nextCredit;
+    if (paid) {
+      // the shop already fixed the seed the boosts were paid for
+      this.nextCredit = null;
+      seed = paid.seed;
+      boosts = paid.boosts;
+      receipts = paid.receipts;
+    }
+    boosts = BOOSTS.filter((b) => boosts.includes(b));
     rng.seed(seed);
-    this.recording = { v: 1, seed, stage: this.session.stage, loop: this.session.loop, inputs: [] };
+    this.session.boosts = boosts;
+    if (boosts.includes("boost:knights")) this.session.lives += 2;
+    this.recording = { v: 1, seed, stage: this.session.stage, loop: this.session.loop, inputs: [], boosts, receipts };
+  }
+
+  /** a seed for a credit that boosts are about to be bought for */
+  planCredit(): PaidCredit {
+    this.nextCredit ??= { seed: (Math.random() * 4294967296) >>> 0, boosts: [], receipts: [] };
+    return this.nextCredit;
   }
 
   /** text from outside (pad names etc.) limited to characters the font has */
@@ -168,6 +207,15 @@ export class Game {
     s.nextExtra = FIRST_EXTRA;
     this.beginCredit();
     this.change(new screens.StageIntro(this));
+  }
+
+  /** the continue offer after a game over: paid when payments are on */
+  continueOffer(): screens.Screen {
+    const giveUp = () => {
+      this.change(new screens.HiScoreScreen(this, true));
+      this.audio.music("title");
+    };
+    return this.online?.continueScreen(this, giveUp) ?? new screens.Continue(this);
   }
 
   /** pause play when the tab loses focus (applied at the next step, and recorded) */

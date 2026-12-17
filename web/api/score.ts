@@ -12,6 +12,8 @@ import { finalizeEvent, getPublicKey, verifyEvent, type Event } from "nostr-tool
 import { SimplePool } from "nostr-tools/pool";
 import { replayRun, type RunPayload } from "../src/replay.js";
 import { GAME_PUBKEY, NAME_RE, RELAYS, SCORE_KIND, SCORE_TAG, bestD } from "../src/scoreboard-config.js";
+import { checkReceipt } from "../src/zap-verify.js";
+import { lnurlPay } from "./zap.js";
 
 export const config = { maxDuration: 60 };
 
@@ -95,6 +97,26 @@ export async function POST(req: Request) {
 
   const pool = new SimplePool();
   try {
+    // boosts must be paid for: a zap receipt from this player, for this boost, for this seed
+    const boosts = run.boosts ?? [];
+    if (boosts.length) {
+      const ids = (run.receipts ?? []).filter((x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x)).slice(0, 8);
+      let zapper: string;
+      try {
+        zapper = (await lnurlPay()).nostrPubkey!;
+      } catch {
+        return json(503, { error: "cannot check boost payments right now" });
+      }
+      const receipts = ids.length ? await pool.querySync(RELAYS, { ids, kinds: [9735] }, { maxWait: 4000 }) : [];
+      const paid = new Set(
+        receipts
+          .map((r) => checkReceipt(r, zapper))
+          .filter((p) => p && p.buyer === auth.pubkey && p.seed === run.seed)
+          .map((p) => p!.itemId),
+      );
+      const unpaid = boosts.filter((b) => !paid.has(b));
+      if (unpaid.length) return json(402, { error: "boost not paid for: " + unpaid.join(", ") });
+    }
     const d = bestD(auth.pubkey);
     const existing = await pool.querySync(RELAYS, { kinds: [SCORE_KIND], authors: [GAME_PUBKEY], "#d": [d] }, { maxWait: 3000 });
     const best = Math.max(0, ...existing.map((e) => Number(tag(e, "score")) || 0));
@@ -114,6 +136,7 @@ export async function POST(req: Request) {
       ["alt", `DREADMOOR high score: ${result.score} (stage ${result.label})`],
     ];
     if (guest) tags.push(["guest", "1"]);
+    if (boosts.length) tags.push(["boosts", boosts.map((b) => b.replace("boost:", "")).join(",")]);
     const event = finalizeEvent(
       { kind: SCORE_KIND, created_at: Math.floor(Date.now() / 1000), tags, content: content.length <= MAX_CONTENT ? content : "" },
       sk,

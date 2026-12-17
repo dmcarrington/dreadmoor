@@ -3,6 +3,8 @@ import { SCREEN_H, SCREEN_W } from "./config.js";
 import { Game } from "./game.js";
 import * as screens from "./screens.js";
 import { online, warmBoard } from "./screens-online.js";
+import { applySavedSkin } from "./screens-shop.js";
+import { paymentsInfo } from "./zaps.js";
 
 const stage = document.getElementById("stage") as HTMLDivElement;
 const cv = document.getElementById("screen") as HTMLCanvasElement;
@@ -64,6 +66,8 @@ async function boot() {
   const game = new Game(assets, ctx);
   game.online = online;
   warmBoard();
+  applySavedSkin(game);
+  void paymentsInfo(); // opens the shop once the server says payments work
   // handy for debugging, the test harness and future integrations
   (window as unknown as { dreadmoor: unknown }).dreadmoor = { game, screens };
 

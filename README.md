@@ -102,6 +102,41 @@ DREADMOOR_API=http://localhost:8787 npm run dev     # proxies /api to it
 Set `VITE_RELAYS=ws://localhost:7777` on both commands to use a local test
 relay instead of the public ones.
 
+### Payments (Lightning zaps)
+
+Payments are NIP-57 zaps to the game's Nostr key, paid to a Lightning address
+that supports Nostr zaps. Each purchase is a public zap receipt, and the
+receipt is the proof of payment. No database is needed, and purchases can be
+restored on another device that uses the same key.
+
+| Item | Price | Checked by |
+| --- | --- | --- |
+| Continue after game over | 21 sats | the browser (the zap receipt, or the WebLN payment preimage) |
+| Tip (21 / 100 / 1000 / 5000) | any | the browser. Tippers get a heart (`#`) on the board |
+| Gilded / Emerald / Shadow armour | 210 sats each | the browser, kept for every run |
+| +2 knights, dagger start | 50 sats each | the score server. They apply to the next credit only, and the run is marked `+` on the board |
+
+The shop opens from the title screen with S, or Back on a pad. A purchase
+works like this:
+
+1. The player's key (extension or guest) signs a zap request tagged
+   `["dreadmoor", item, seed?]`.
+2. `web/api/zap.ts` gets the invoice from the Lightning address. It goes
+   through the server because of CORS, and only for that address.
+3. The player pays with WebLN, or with the QR code on screen.
+4. The game waits for the zap receipt on the relays. It accepts the receipt
+   only if it is signed by the address's zap service (`nostrPubkey`), the
+   amount is right, and the player's own zap request is inside it.
+
+A boost is bought for a seed chosen in advance. The score server accepts a
+boosted run only with a receipt from that player, for that boost and that
+seed.
+
+Set `VITE_LIGHTNING_ADDRESS` (production uses `lilacbird14@primal.net`) for the build **and**
+the functions. On Vercel, one project environment variable covers both.
+Without it the shop is hidden and continues stay free. Prices are in
+`SHOP` in `src/scoreboard-config.ts`.
+
 ## Controls
 
 | Action | Keyboard | Gamepad |

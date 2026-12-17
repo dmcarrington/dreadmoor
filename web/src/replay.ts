@@ -3,7 +3,7 @@ the score. Shared by the browser (to sanity-check before submitting) and the
 score server (to verify before signing). */
 import type { Assets } from "./assets.js";
 import { NullAudio } from "./audio.js";
-import { AUTOPAUSE_BIT, Game, Session, type RunRecord } from "./game.js";
+import { AUTOPAUSE_BIT, BOOSTS, Game, Session, type RunRecord } from "./game.js";
 import { Input, unpackHeld } from "./input.js";
 import { LEVEL_COUNT } from "./levels.js";
 import type { ScoreRow, ScoreStore } from "./scores.js";
@@ -69,10 +69,17 @@ export interface RunPayload {
   inputs: string; // encodeInputs()
   score: number;
   label: string;
+  boosts?: string[];
+  receipts?: string[];
 }
 
 export function toPayload(r: RunRecord): RunPayload {
-  return { v: 1, seed: r.seed, stage: r.stage, loop: r.loop, inputs: encodeInputs(r.inputs), score: r.score, label: r.label };
+  const p: RunPayload = { v: 1, seed: r.seed, stage: r.stage, loop: r.loop, inputs: encodeInputs(r.inputs), score: r.score, label: r.label };
+  if (r.boosts?.length) {
+    p.boosts = r.boosts;
+    p.receipts = r.receipts;
+  }
+  return p;
 }
 
 // ---- headless replay ----------------------------------------------------
@@ -107,6 +114,10 @@ export function replayRun(p: RunPayload): ReplayResult {
   if (!Number.isInteger(p.seed) || p.seed < 0 || p.seed > 0xffffffff) return { ok: false, reason: "bad seed" };
   if (!Number.isInteger(p.stage) || p.stage < 0 || p.stage >= LEVEL_COUNT) return { ok: false, reason: "bad stage" };
   if (!Number.isInteger(p.loop) || p.loop < 0 || p.loop > 99) return { ok: false, reason: "bad loop" };
+  const boosts = p.boosts ?? [];
+  if (!Array.isArray(boosts) || boosts.some((b) => !BOOSTS.includes(b)) || new Set(boosts).size !== boosts.length) {
+    return { ok: false, reason: "bad boosts" };
+  }
   let inputs: number[];
   try {
     inputs = decodeInputs(p.inputs);
@@ -119,7 +130,7 @@ export function replayRun(p: RunPayload): ReplayResult {
   s.stage = p.stage;
   s.loop = p.loop;
   game.session = s;
-  game.beginCredit(p.seed);
+  game.beginCredit(p.seed, boosts);
   game.change(new StageIntro(game));
   for (let i = 0; i < inputs.length; i++) {
     inp.mask = inputs[i];

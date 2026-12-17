@@ -43,15 +43,61 @@ function silhouette(src: Img, col = "#fff"): Img {
   return c;
 }
 
+const PALETTE = data.pal as unknown as Record<string, RGB>;
+
+/** armour colour sets (palette letter -> palette letter) for the armoured knight */
+export const SKINS: Record<string, Record<string, string>> = {
+  "skin:gold": { G: "Y", g: "O", W: "W" },
+  "skin:emerald": { G: "E", g: "e", R: "Y" },
+  "skin:shadow": { W: "P", G: "p", g: "v", R: "R" },
+};
+
+function recolor(src: Img, map: Record<string, string>): Img {
+  const [c, ctx] = canvas(src.width, src.height);
+  ctx.drawImage(src, 0, 0);
+  const im = ctx.getImageData(0, 0, c.width, c.height);
+  const swaps = Object.entries(map).map(([a, b]) => [PALETTE[a], PALETTE[b]] as const);
+  const d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    for (const [from, to] of swaps) {
+      if (d[i] === from[0] && d[i + 1] === from[1] && d[i + 2] === from[2]) {
+        d[i] = to[0];
+        d[i + 1] = to[1];
+        d[i + 2] = to[2];
+        break;
+      }
+    }
+  }
+  ctx.putImageData(im, 0, 0);
+  return c;
+}
+
 export class Sprites {
   frames = new Map<string, Img[]>();
+  private base = new Map<string, Img[]>();
   private flipC = new Map<string, Img>();
   private flashC = new Map<string, Img>();
+  skin = "";
 
   constructor(atlas: HTMLImageElement) {
     for (const [name, keys] of Object.entries(SPRITES)) {
-      this.frames.set(name, keys.map((k) => cut(atlas, k)));
+      const fr = keys.map((k) => cut(atlas, k));
+      this.frames.set(name, fr);
+      this.base.set(name, fr);
     }
+  }
+
+  /** dress the armoured knight ("k..." sprites) in a skin; "" for plain steel */
+  setSkin(id: string) {
+    const map = SKINS[id];
+    this.skin = map ? id : "";
+    for (const [name, fr] of this.base) {
+      if (name[0] !== "k") continue;
+      this.frames.set(name, map ? fr.map((f) => recolor(f, map)) : fr);
+    }
+    this.flipC.clear();
+    this.flashC.clear();
   }
 
   get(name: string, i = 0, flip = false, flash = false): Img {

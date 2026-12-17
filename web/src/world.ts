@@ -105,6 +105,7 @@ export class World {
     const px = atCheckpoint ? L.checkpoint_x : L.start_x;
     const gy = this.surfaceBelow(fdiv(px, TILE), 0) || 9 * TILE;
     this.player = new Player(px, gy - 20);
+    if (this.game.session.boosts.includes("boost:dagger")) this.player.weapon = "dagger";
     this.camX = Math.max(0, Math.min(L.w * TILE - SCREEN_W, px - 120));
     this.frame = 0;
     this.timeLeft = LEVEL_TIME * 60;
