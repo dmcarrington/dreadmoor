@@ -1,14 +1,14 @@
 /** Player, weapons, enemies, pickups and particles. Port of entities.py. */
-import data from "./generated/gamedata.json";
-import type { Sprites } from "./assets";
+import data from "./generated/gamedata.js";
+import type { Sprites } from "./assets.js";
 import {
   CLIMB, GRAVITY, INVULN_FRAMES, JUMP_V, LADDER, MAX_FALL, PAL, PLAT, ROWS, SOLID, SPIKE, BOG,
   THROW_FREEZE, TILE, WALK, type RGB,
-} from "./config";
-import { blit, circle, fill, line, polygon, type Surf } from "./gfx";
-import type { Input } from "./input";
-import { fdiv, int, mod, Rect, rng } from "./util";
-import type { World } from "./world";
+} from "./config.js";
+import { blit, circle, fill, line, polygon, type Surf } from "./gfx.js";
+import type { Input } from "./input.js";
+import { dhypot, dsin, fdiv, int, mod, Rect, rng } from "./util.js";
+import type { World } from "./world.js";
 
 const EPS = 1e-3; // edges touching a tile boundary do not count as inside it
 
@@ -571,7 +571,7 @@ class Sickle extends Shot {
     } else {
       const dx = this.owner.cx - this.cx;
       const dy = this.owner.y + 8 - this.cy;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       const sp = Math.min(5.0, 1.5 + this.age * 0.05);
       this.vx = (dx / d) * sp;
       this.vy = (dy / d) * sp;
@@ -625,10 +625,10 @@ export class EnemyShot extends Body implements Hazard {
     if (this.kind === "skull") {
       const p = world.player;
       const dx = p.cx - this.cx, dy = p.cy - this.cy;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       this.vx += (dx / d) * 0.05;
       this.vy += (dy / d) * 0.05;
-      const sp = Math.hypot(this.vx, this.vy);
+      const sp = dhypot(this.vx, this.vy);
       if (sp > 1.3) {
         this.vx *= 1.3 / sp;
         this.vy *= 1.3 / sp;
@@ -925,7 +925,7 @@ export class Crow extends Enemy {
       return;
     }
     const dy = p.cy - 4 - this.cy;
-    this.vy = Math.max(-1.1, Math.min(1.1, dy * 0.035)) + Math.sin(this.t * 0.12) * 1.0;
+    this.vy = Math.max(-1.1, Math.min(1.1, dy * 0.035)) + dsin(this.t * 0.12) * 1.0;
     this.x += this.vx;
     this.y += this.vy;
     if (this.x < world.camX - 60 || this.x > world.camX + 380) this.dead = true;
@@ -972,11 +972,11 @@ export class Bat extends Enemy {
       this.vy -= 0.08;
     } else {
       const dx = p.cx - this.cx, dy = p.cy - 6 - this.cy;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       this.vx += (dx / d) * 0.07 + rng.uniform(-0.15, 0.15);
-      this.vy += (dy / d) * 0.07 + Math.sin(this.t * 0.25) * 0.12;
+      this.vy += (dy / d) * 0.07 + dsin(this.t * 0.25) * 0.12;
     }
-    const sp = Math.hypot(this.vx, this.vy);
+    const sp = dhypot(this.vx, this.vy);
     const mx = 1.5 * world.speedMul;
     if (sp > mx) {
       this.vx *= mx / sp;

@@ -1,13 +1,46 @@
 /** Session state, screen flow and the fixed-timestep main loop. */
-import { Assets } from "./assets";
-import { Audio } from "./audio";
-import { EXTRA_EVERY, FIRST_EXTRA, FPS, SCREEN_H, SCREEN_W, START_LIVES } from "./config";
-import type { Surf } from "./gfx";
-import { Input } from "./input";
-import { LEVEL_COUNT } from "./levels";
-import { LocalScores, type ScoreStore } from "./scores";
-import * as screens from "./screens";
-import { World } from "./world";
+import type { Assets } from "./assets.js";
+import { Audio, type AudioPort } from "./audio.js";
+import { EXTRA_EVERY, FIRST_EXTRA, FPS, SCREEN_H, SCREEN_W, START_LIVES } from "./config.js";
+import type { Surf } from "./gfx.js";
+import { Input, packHeld } from "./input.js";
+import { LEVEL_COUNT } from "./levels.js";
+import { LocalScores, type ScoreStore } from "./scores.js";
+import * as screens from "./screens.js";
+import { rng } from "./util.js";
+import { World } from "./world.js";
+
+/** One credit of play, from its stage intro to game over: everything the
+score server needs to replay it and check the score. */
+export interface RunRecord {
+  v: 1;
+  seed: number;
+  stage: number;
+  loop: number;
+  /** held actions per 60 Hz step (bits 0-7, ACTIONS order); bit 8 = auto-pause */
+  inputs: number[];
+  score: number;
+  label: string;
+}
+
+export const AUTOPAUSE_BIT = 1 << 8;
+
+/** Online features, plugged in by the browser build (the score server's
+headless replays run without them). */
+export interface Online {
+  /** after initials: offer to post the run, then call next() */
+  postScreen(game: Game, name: string, run: RunRecord, next: () => void): screens.Screen;
+  /** the global board page of the attract loop */
+  boardScreen(game: Game): screens.Screen;
+}
+
+export interface GameDeps {
+  audio?: AudioPort;
+  input?: Input;
+  scores?: ScoreStore;
+  /** first screen; default Boot or Title */
+  attract?: boolean;
+}
 
 export class Session {
   score = 0;
@@ -40,21 +73,34 @@ export interface GameEvents {
 }
 
 export class Game {
-  audio: Audio;
+  audio: AudioPort;
   inp: Input;
   scores: ScoreStore;
   session = new Session();
   state: screens.Screen;
   events: GameEvents = {};
+  online: Online | null = null;
   /** pads we've already offered the setup screen to this visit */
   private setupOffered = new Set<string>();
+  /** the credit being played, recorded step by step */
+  recording: Omit<RunRecord, "score" | "label"> | null = null;
+  /** the last credit that reached game over */
+  lastRun: RunRecord | null = null;
+  private pendingPause = false;
 
-  constructor(public assets: Assets, public surf: Surf, scores?: ScoreStore) {
-    this.audio = new Audio();
-    this.inp = new Input();
+  constructor(public assets: Assets, public surf: Surf | null, deps: GameDeps = {}) {
+    this.audio = deps.audio ?? new Audio();
+    this.inp = deps.input ?? new Input();
     this.inp.onActivity = () => this.audio.unlock();
-    this.scores = scores ?? new LocalScores();
-    this.state = this.audio.suspended ? new screens.Boot(this) : new screens.Title(this);
+    this.scores = deps.scores ?? new LocalScores();
+    this.state = deps.attract === false ? new screens.Screen0(this)
+      : this.audio.suspended ? new screens.Boot(this) : new screens.Title(this);
+  }
+
+  /** start recording a credit (new game or continue) with a fresh seed */
+  beginCredit(seed = (Math.random() * 4294967296) >>> 0) {
+    rng.seed(seed);
+    this.recording = { v: 1, seed, stage: this.session.stage, loop: this.session.loop, inputs: [] };
   }
 
   /** text from outside (pad names etc.) limited to characters the font has */
@@ -68,11 +114,13 @@ export class Game {
   }
 
   toTitle() {
+    this.recording = null; // quitting abandons the credit
     this.change(new screens.Title(this));
   }
 
   newGame() {
     this.session = new Session();
+    this.beginCredit();
     this.change(new screens.StageIntro(this));
   }
 
@@ -86,6 +134,10 @@ export class Game {
     if (this.session.lives > 0) {
       this.change(new screens.StageIntro(this));
     } else {
+      if (this.recording) {
+        this.lastRun = { ...this.recording, score: this.session.score, label: this.session.stageLabel() };
+        this.recording = null;
+      }
       this.events.onGameOver?.(this.session);
       this.change(new screens.GameOver(this));
     }
@@ -114,11 +166,16 @@ export class Game {
     s.lives = START_LIVES;
     s.checkpoint = false;
     s.nextExtra = FIRST_EXTRA;
+    this.beginCredit();
     this.change(new screens.StageIntro(this));
   }
 
-  /** pause play when the tab loses focus */
+  /** pause play when the tab loses focus (applied at the next step, and recorded) */
   autoPause() {
+    this.pendingPause = true;
+  }
+
+  private applyAutoPause() {
     if (this.state instanceof screens.Play) {
       const w = this.state.world;
       if (!w.paused && !w.clearT && w.player.state !== "dead") w.paused = true;
@@ -126,8 +183,13 @@ export class Game {
   }
 
   // ---- main loop -----------------------------------------------------
-  step() {
+  /** one 60 Hz step. `pause` forces an auto-pause request (used by replays). */
+  step(pause = false) {
     this.inp.update();
+    const autoPause = pause || this.pendingPause;
+    this.pendingPause = false;
+    if (this.recording) this.recording.inputs.push(packHeld(this.inp.held) | (autoPause ? AUTOPAUSE_BIT : 0));
+    if (autoPause) this.applyAutoPause();
     if (this.inAttract()) {
       // a pad the browser can't lay out: set it up before it's used
       const pad = this.inp.unknownPad();
@@ -147,6 +209,7 @@ export class Game {
   }
 
   draw() {
+    if (!this.surf) return;
     this.surf.clearRect(0, 0, SCREEN_W, SCREEN_H);
     this.state.draw(this.surf);
   }

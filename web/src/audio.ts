@@ -1,8 +1,8 @@
 /** Procedural YM2149-flavoured sound: square waves, pitched noise and a tiny
 three-voice tracker for the music. A straight port of audio.py; the scores
 themselves come from audio.TRACKS via the exported game data. */
-import data from "./generated/gamedata.json";
-import { seeded } from "./util";
+import data from "./generated/gamedata.js";
+import { seeded } from "./util.js";
 
 const RATE = 22050;
 const NOTE: Record<string, number> = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
@@ -217,7 +217,32 @@ function renderTrack(name: string): Float32Array {
 const ORDER = ["title", "start", "stage1", "boss", "hiscore", "gameover", "clear",
                "extralife", "stage2", "stage3", "victory"];
 
-export class Audio {
+/** What the game needs from a sound player (the server replays runs with NullAudio). */
+export interface AudioPort {
+  readonly suspended: boolean;
+  musicOn: boolean;
+  sfxOn: boolean;
+  unlock(): void;
+  play(name: string): void;
+  music(name: string, loop?: boolean): void;
+  stopMusic(): void;
+  toggleMusic(): void;
+  update(): void;
+}
+
+export class NullAudio implements AudioPort {
+  suspended = false;
+  musicOn = false;
+  sfxOn = false;
+  unlock() {}
+  play() {}
+  music() {}
+  stopMusic() {}
+  toggleMusic() {}
+  update() {}
+}
+
+export class Audio implements AudioPort {
   static SFX_VOL = 0.55;
   static MUSIC_VOL = 0.4;
 

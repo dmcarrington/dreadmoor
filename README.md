@@ -64,6 +64,44 @@ web version needs only Node. The game logic (`entities`, `bosses`, `world`,
 `screens`) and the chip synth are hand-ported to `web/src/`. Change both
 versions when you change a rule.
 
+### Nostr scoreboard
+
+The web version also has a global board on Nostr. After a game over the
+player enters initials and is asked **POST YOUR SCORE?** Nothing is posted
+unless they pick YES. The run is signed with a NIP-07 browser extension
+(Alby, nos2x, …) if there is one, or otherwise with a guest key kept in the
+browser.
+
+Scores are checked on the server, not taken on trust. Each credit is recorded
+as a random seed plus the held buttons on every 60 Hz frame. It is sent to
+`web/api/score.ts` (a Vercel function), authenticated with NIP-98 HTTP auth.
+The server replays the inputs through the same game code (`src/replay.ts`),
+which is deterministic: seeded RNG, its own `sin`, no `Math.random` in the
+rules. The run must reach game over with exactly the claimed score.
+
+If the score beats that player's best, the server publishes a NIP-78 event
+(kind 30078, `d = dreadmoor:best:<player pubkey>`) signed by the **game's**
+key, with the recording in the content so anyone can re-check it. The board
+(the attract loop and `fetchBoard()`) only counts events by that key.
+
+- Game pubkey: `npub13xvh4n0ldd7nw4qdqcj9m2d99jc4mgcmxk0svncgcjw5vgqcr8usy7tzv8`,
+  set in `src/scoreboard-config.ts` (or `VITE_GAME_PUBKEY`).
+- The secret key is the Vercel environment variable `DREADMOOR_GAME_SECRET`
+  (64 hex characters). Locally it lives in `web/.env.game-key.local`, which is
+  git-ignored. Never commit it.
+- Relays: damus, nos.lol, primal, nostr.band (override with `VITE_RELAYS`).
+
+Local development with the score server:
+
+```sh
+cd web
+npm run dev:api                                     # score server on :8787
+DREADMOOR_API=http://localhost:8787 npm run dev     # proxies /api to it
+```
+
+Set `VITE_RELAYS=ws://localhost:7777` on both commands to use a local test
+relay instead of the public ones.
+
 ## Controls
 
 | Action | Keyboard | Gamepad |

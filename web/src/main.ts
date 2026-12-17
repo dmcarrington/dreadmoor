@@ -1,7 +1,8 @@
-import { Assets } from "./assets";
-import { SCREEN_H, SCREEN_W } from "./config";
-import { Game } from "./game";
-import * as screens from "./screens";
+import { Assets } from "./assets.js";
+import { SCREEN_H, SCREEN_W } from "./config.js";
+import { Game } from "./game.js";
+import * as screens from "./screens.js";
+import { online, warmBoard } from "./screens-online.js";
 
 const stage = document.getElementById("stage") as HTMLDivElement;
 const cv = document.getElementById("screen") as HTMLCanvasElement;
@@ -61,6 +62,8 @@ async function boot() {
   const assets = new Assets();
   await assets.load(import.meta.env.BASE_URL);
   const game = new Game(assets, ctx);
+  game.online = online;
+  warmBoard();
   // handy for debugging, the test harness and future integrations
   (window as unknown as { dreadmoor: unknown }).dreadmoor = { game, screens };
 

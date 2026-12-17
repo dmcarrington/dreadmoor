@@ -38,6 +38,19 @@ export type PadMap = Partial<Record<Action, Bind[]>>;
 const MAPS_KEY = "dreadmoor.padmaps";
 
 type Held = Record<Action, boolean>;
+
+/** held actions packed into bits 0-7, in ACTIONS order (for run recordings) */
+export function packHeld(h: Held): number {
+  let m = 0;
+  ACTIONS.forEach((a, i) => { if (h[a]) m |= 1 << i; });
+  return m;
+}
+
+export function unpackHeld(m: number): Held {
+  const h = none();
+  ACTIONS.forEach((a, i) => { h[a] = !!(m & (1 << i)); });
+  return h;
+}
 const none = (): Held => ({ left: false, right: false, up: false, down: false, jump: false, fire: false, start: false, back: false });
 
 export function bindActive(p: Gamepad, b: Bind): boolean {
@@ -65,7 +78,9 @@ export class Input {
   private padPressed = false;
   private maps: Record<string, PadMap> = {};
 
-  constructor(target: Window = window) {
+  /** target null: headless (the score server feeds recorded input instead) */
+  constructor(target: Window | null = window) {
+    if (!target) return;
     try {
       this.maps = JSON.parse(localStorage.getItem(MAPS_KEY) || "{}");
     } catch {
@@ -86,7 +101,7 @@ export class Input {
 
   // -- devices -----------------------------------------------------------
   pads(): Gamepad[] {
-    if (!navigator.getGamepads) return [];
+    if (typeof navigator === "undefined" || !navigator.getGamepads) return [];
     return navigator.getGamepads().filter((p): p is Gamepad => !!p && p.connected);
   }
 

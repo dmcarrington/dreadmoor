@@ -1,6 +1,6 @@
 /** pygame.draw-style primitives on a 2D canvas, pixel-exact (no anti-aliasing). */
-import type { RGB } from "./config";
-import { css, int } from "./util";
+import type { RGB } from "./config.js";
+import { css, int } from "./util.js";
 
 export type Surf = CanvasRenderingContext2D;
 export type Img = HTMLCanvasElement;

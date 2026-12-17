@@ -1,7 +1,7 @@
 /** Sprites, tiles, backdrops and the bitmap font, baked by tools/export_web.py. */
-import data from "./generated/gamedata.json";
-import type { RGB } from "./config";
-import { canvas, type Img, type Surf } from "./gfx";
+import data from "./generated/gamedata.js";
+import type { RGB } from "./config.js";
+import { canvas, type Img, type Surf } from "./gfx.js";
 
 type RectArr = [number, number, number, number];
 const RECTS = data.rects as unknown as Record<string, RectArr>;

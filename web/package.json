@@ -7,10 +7,16 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "assets": "cd .. && uv run python tools/export_web.py"
+    "assets": "cd .. && uv run python tools/export_web.py",
+    "dev:api": "tsx --env-file-if-exists=.env.game-key.local scripts/dev-api.ts"
   },
   "devDependencies": {
+    "@vercel/node": "^41.0.2",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "nostr-tools": "^2.26.1"
   }
 }

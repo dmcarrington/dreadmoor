@@ -1,27 +1,27 @@
 /** A stage in play: spawning, collisions, camera, HUD, checkpoint, timer, boss. */
-import type { Audio } from "./audio";
-import type { Backdrop, Font, Sprites, TileSet } from "./assets";
-import { BOSSES, type Boss } from "./bosses";
+import type { AudioPort } from "./audio.js";
+import type { Backdrop, Font, Sprites, TileSet } from "./assets.js";
+import { BOSSES, type Boss } from "./bosses.js";
 import {
   BOG, DIRT, EMPTY, GRAVE, HUD_H, LEVEL_TIME, PAL, ROWS, SCREEN_H, SCREEN_W, SOLID, STONE, TILE,
   VIEW_Y, type RGB,
-} from "./config";
+} from "./config.js";
 import {
   Bat, Chest, Crow, Enemy, Fire, Flag, Item, Mover, Particle, Plant, Player, Popup, WEAPONS, Zombie,
   type Drawable, type Hazard, type Shot,
-} from "./entities";
-import { blit, fill, fillAll, line, rectOutline, type Surf } from "./gfx";
-import type { Game } from "./game";
-import type { Input } from "./input";
-import { makeLevel, type Level } from "./levels";
-import { fdiv, int, mod, Rect, rng } from "./util";
+} from "./entities.js";
+import { blit, fill, fillAll, line, rectOutline, type Surf } from "./gfx.js";
+import type { Game } from "./game.js";
+import type { Input } from "./input.js";
+import { makeLevel, type Level } from "./levels.js";
+import { fdiv, fx, int, mod, Rect, rng } from "./util.js";
 
 const ITEM_SCORE: Record<string, number> = { coin: 200, bag: 500, chalice: 1000 };
 
 const pad = (n: number, w: number) => String(n).padStart(w, "0");
 
 export class World {
-  audio: Audio;
+  audio: AudioPort;
   spr: Sprites;
   font: Font;
   L: Level;
@@ -502,8 +502,8 @@ export class World {
   draw(surf: Surf) {
     let sx = 0, sy = 0;
     if (this.shakeT) {
-      sx = rng.randint(-2, 2);
-      sy = rng.randint(-2, 2);
+      sx = fx.randint(-2, 2);
+      sy = fx.randint(-2, 2);
     }
     const cam = int(this.camX) - sx;
     const ox = -cam, oy = VIEW_Y + sy;

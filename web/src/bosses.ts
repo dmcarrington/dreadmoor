@@ -1,10 +1,10 @@
 /** The three stage bosses. Port of bosses.py. */
-import type { Sprites } from "./assets";
-import { PAL } from "./config";
-import { Enemy, EnemyShot, Explosion, Particle, Warning, type Hit, type Shot } from "./entities";
-import { blit, fill, type Surf } from "./gfx";
-import { int, Rect, rng } from "./util";
-import type { World } from "./world";
+import type { Sprites } from "./assets.js";
+import { PAL } from "./config.js";
+import { Enemy, EnemyShot, Explosion, Particle, Warning, type Hit, type Shot } from "./entities.js";
+import { blit, fill, type Surf } from "./gfx.js";
+import { dsin, int, Rect, rng } from "./util.js";
+import type { World } from "./world.js";
 
 export abstract class Boss extends Enemy {
   maxHp: number;
@@ -302,7 +302,7 @@ class Abbot extends Boss {
     } else if (this.state === "visible") {
       this.alpha = 255;
       this.facing = p.cx > this.cx ? 1 : -1;
-      this.y = this.baseY + Math.sin(this.t * 0.05) * 6;
+      this.y = this.baseY + dsin(this.t * 0.05) * 6;
       const period = angry ? 50 : 70;
       if (this.st % period === 0) this.cast(world, angry);
       if (this.st >= (angry ? 150 : 190)) {

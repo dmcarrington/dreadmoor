@@ -1,18 +1,19 @@
 /** Attract mode, stage intro, game over, initials entry, continue, ending. */
-import { GRAVE, DIRT, PAL, SCREEN_H, SCREEN_W, TILE, type RGB } from "./config";
-import { WEAPONS, WEAPON_ORDER } from "./entities";
-import { blit, circle, fill, fillAll, type Surf } from "./gfx";
-import type { Game } from "./game";
-import { Input, type Action, type Bind, type PadMap } from "./input";
-import { makeLevel, type Level } from "./levels";
-import { fdiv, int, mod } from "./util";
-import type { World } from "./world";
+import { GRAVE, DIRT, PAL, SCREEN_H, SCREEN_W, TILE, type RGB } from "./config.js";
+import { WEAPONS, WEAPON_ORDER } from "./entities.js";
+import { blit, circle, fill, fillAll, type Surf } from "./gfx.js";
+import type { Game } from "./game.js";
+import { Input, type Action, type Bind, type PadMap } from "./input.js";
+import { makeLevel, type Level } from "./levels.js";
+import { fdiv, int, mod } from "./util.js";
+import type { World } from "./world.js";
 
-const ORDINALS = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"];
-const RAINBOW: RGB[] = [PAL.R, PAL.O, PAL.Y, PAL.E, PAL.C, PAL.B, PAL.P];
+const INITIALS_KEY = "dreadmoor.initials";
+export const ORDINALS = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"];
+export const RAINBOW: RGB[] = [PAL.R, PAL.O, PAL.Y, PAL.E, PAL.C, PAL.B, PAL.P];
 const pad = (n: number, w: number) => String(n).padStart(w, "0");
 
-export abstract class Screen {
+export class Screen {
   t = 0;
   constructor(public game: Game) {}
 
@@ -49,6 +50,9 @@ export abstract class Screen {
     return inp.pressed("start") || inp.pressed("fire") || inp.pressed("jump");
   }
 }
+
+/** does nothing: the starting screen of a headless (replay) game */
+export class Screen0 extends Screen {}
 
 // ----------------------------------------------------------------- attract
 
@@ -117,7 +121,7 @@ export class HiScoreScreen extends Screen {
       } else if (inp.pressed("back")) {
         this.game.toTitle();
       } else if (this.t > 540) {
-        this.game.change(new HowTo(this.game));
+        this.game.change(this.game.online ? this.game.online.boardScreen(this.game) : new HowTo(this.game));
       }
     } else if ((this.startPressed(inp) && this.t > 40) || this.t > 420) {
       this.then?.();
@@ -238,7 +242,9 @@ export class GameOver extends Screen {
     super.update(inp);
     if (this.t > 260 || (this.t > 90 && this.startPressed(inp))) {
       const g = this.game;
-      if (g.scores.qualifies(g.session.score)) g.change(new NameEntry(g));
+      // initials for the local table, or for the online board when it's there to post to
+      const canPost = !!g.online && !!g.lastRun && g.session.score > 0;
+      if (canPost || g.scores.qualifies(g.session.score)) g.change(new NameEntry(g));
       else g.change(new Continue(g));
     }
   }
@@ -264,6 +270,14 @@ export class NameEntry extends Screen {
   constructor(game: Game) {
     super(game);
     game.audio.music("hiscore");
+    // start from the initials used last time
+    let last = "";
+    try {
+      last = localStorage.getItem(INITIALS_KEY) || "";
+    } catch { /* no storage */ }
+    if (last.length === 3) {
+      this.letters = Array.from(last, (c) => Math.max(0, NameEntry.CHARS.indexOf(c)));
+    }
   }
 
   update(inp: Input) {
@@ -301,9 +315,18 @@ export class NameEntry extends Screen {
     if (this.done) return;
     this.done = true;
     const g = this.game;
-    const name = this.letters.map((i) => NameEntry.CHARS[i]).join("").trimEnd() || "???";
-    const idx = g.scores.insert(name.padEnd(3), g.session.score, g.session.stageLabel());
-    g.change(new HiScoreScreen(g, false, idx, () => g.change(new Continue(g))));
+    const name = (this.letters.map((i) => NameEntry.CHARS[i]).join("").trimEnd() || "???").padEnd(3);
+    try {
+      localStorage.setItem(INITIALS_KEY, name);
+    } catch { /* no storage */ }
+    const score = g.session.score;
+    const idx = g.scores.qualifies(score) ? g.scores.insert(name, score, g.session.stageLabel()) : null;
+    const next = () => {
+      if (idx !== null) g.change(new HiScoreScreen(g, false, idx, () => g.change(new Continue(g))));
+      else g.change(new Continue(g));
+    };
+    if (g.online && g.lastRun && score > 0) g.change(g.online.postScreen(g, name, g.lastRun, next));
+    else next();
   }
 
   draw(surf: Surf) {

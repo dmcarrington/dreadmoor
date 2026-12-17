@@ -1,5 +1,5 @@
 /** Global constants. Everything runs at Atari ST low-res: 320x200. */
-import data from "./generated/gamedata.json";
+import data from "./generated/gamedata.js";
 
 export const SCREEN_W = 320;
 export const SCREEN_H = 200;

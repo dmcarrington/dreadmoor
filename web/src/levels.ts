@@ -1,6 +1,6 @@
 /** Stage layouts, built by levels.py and exported as data. */
-import data from "./generated/gamedata.json";
-import { ROWS } from "./config";
+import data from "./generated/gamedata.js";
+import { ROWS } from "./config.js";
 
 export type Spawn = [kind: string, px: number, py: number, extra: Record<string, number>];
 
