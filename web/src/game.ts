@@ -1,7 +1,7 @@
 /** Session state, screen flow and the fixed-timestep main loop. */
 import { Assets } from "./assets";
 import { Audio } from "./audio";
-import { EXTRA_EVERY, FIRST_EXTRA, FPS, PAL, SCREEN_H, SCREEN_W, START_LIVES } from "./config";
+import { EXTRA_EVERY, FIRST_EXTRA, FPS, SCREEN_H, SCREEN_W, START_LIVES } from "./config";
 import type { Surf } from "./gfx";
 import { Input } from "./input";
 import { LEVEL_COUNT } from "./levels";
@@ -149,10 +149,6 @@ export class Game {
   draw() {
     this.surf.clearRect(0, 0, SCREEN_W, SCREEN_H);
     this.state.draw(this.surf);
-    const s = this.state;
-    if (this.audio.suspended && !(s instanceof screens.Play) && !(s instanceof screens.Boot)) {
-      this.assets.font.draw(this.surf, "NO SOUND YET - CLICK OR PRESS A KEY", SCREEN_W / 2, 1, PAL.G, true, 1, true);
-    }
   }
 
   run() {

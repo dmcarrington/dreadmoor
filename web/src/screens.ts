@@ -412,8 +412,6 @@ export class Boot extends Screen {
     const logo = this.game.assets.logo;
     blit(surf, logo, fdiv(SCREEN_W - logo.width, 2), 40);
     if (fdiv(this.t, 30) % 2 === 0) this.text(surf, "CLICK OR PRESS ANY KEY", 104, PAL.Y);
-    this.text(surf, "BROWSERS ONLY PLAY SOUND AFTER A CLICK OR KEY", 128, PAL.G);
-    this.text(surf, "(A PAD BUTTON GETS YOU IN, BUT SILENTLY)", 140, PAL.g);
   }
 }
 
