@@ -146,16 +146,17 @@ export async function fetchBoard(limit = 10): Promise<BoardRow[]> {
 /** the note text for a verified score (shown on screen before posting) */
 export const bestNoteText = (score: number) => `I reached a score of ${score} on Dreadmoor`;
 
-/** Publish a kind-1 note from the player, with the game's icon attached (the
-image URL in the text, described by a NIP-92 imeta tag). Returns how many
-relays took it. */
+/** Publish a kind-1 note from the player, with a link to the game and its
+icon attached (the image URL in the text, described by a NIP-92 imeta tag).
+Returns how many relays took it. */
 export async function shareBest(signer: Signer, score: number): Promise<number> {
+  const game = new URL(".", location.href).href;
   const icon = new URL("icon-128.png", location.href).href;
   const ev = await signer.sign({
     kind: 1,
     created_at: Math.floor(Date.now() / 1000),
     tags: [["imeta", `url ${icon}`, "m image/png", "dim 128x128", "alt DREADMOOR game icon"]],
-    content: `${bestNoteText(score)}\n\n${icon}`,
+    content: `${bestNoteText(score)}\n${game}\n\n${icon}`,
   });
   pool ??= new SimplePool();
   const results = await Promise.allSettled(pool.publish(RELAYS, ev));

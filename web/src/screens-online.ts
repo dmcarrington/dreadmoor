@@ -150,7 +150,7 @@ export class PostScore extends Screen {
       this.text(surf, (this.shareChoice === 0 ? ">" : " ") + " YES", 102, this.shareChoice === 0 && blink ? PAL.Y : PAL.W, 1, 110);
       this.text(surf, (this.shareChoice === 1 ? ">" : " ") + " NO", 102, this.shareChoice === 1 && blink ? PAL.Y : PAL.W, 1, 180);
       this.text(surf, '"' + this.game.fontSafe(bestNoteText(this.best)) + '"', 126, PAL.G);
-      this.text(surf, "WITH THE DREADMOOR ICON ATTACHED", 140, PAL.g);
+      this.text(surf, "WITH A LINK TO THE GAME AND ITS ICON", 140, PAL.g);
       if (this.signer?.guest) this.text(surf, "POSTED FROM YOUR GUEST KEY", 154, PAL.g);
     } else if (this.phase === "sharing") {
       this.text(surf, "POSTING YOUR NOTE" + ".".repeat(fdiv(this.t, 15) % 4), 92, PAL.Y);
