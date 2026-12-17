@@ -132,7 +132,7 @@ A boost is bought for a seed chosen in advance. The score server accepts a
 boosted run only with a receipt from that player, for that boost and that
 seed.
 
-Set `VITE_LIGHTNING_ADDRESS` (production uses `lilacbird14@primal.net`) for the build **and**
+Set `VITE_LIGHTNING_ADDRESS` (a zap-capable Lightning address) for the build **and**
 the functions. On Vercel, one project environment variable covers both.
 Without it the shop is hidden and continues stay free. Prices are in
 `SHOP` in `src/scoreboard-config.ts`.
