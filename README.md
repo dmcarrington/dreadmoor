@@ -32,6 +32,38 @@ the folder. The icon is pixel art drawn from the game's own sprites
 (`make_app_icon()` in `assets.py`); `tools/make_icon.py` renders it into
 `data/icons/`.
 
+## Play it in a browser
+
+`web/` is a TypeScript + Canvas port of the same game, with the same rules,
+levels, art and music. It runs entirely client-side, so the build is a folder
+of static files you can host anywhere.
+
+```sh
+cd web
+npm install
+npm run dev       # http://localhost:5173
+npm run build     # static site in web/dist/ (relative paths, works from any sub-path)
+```
+
+Keyboard and gamepad both work. Browsers only allow sound after a click or
+key press on the page (a gamepad button doesn't count), so the first screen
+asks for one. Browsers also only reveal a gamepad once a button on it is
+pressed. Pads the browser recognises (Xbox, PlayStation, most 8BitDo) use the
+standard layout below. A pad it doesn't recognise (it reports raw buttons
+whose order varies by pad and OS, e.g. a GameSir in Bluetooth HID mode) gets a
+one-time **pad setup** screen: press each control when asked, and the layout
+is saved for that pad in the browser. Press C on the title screen to set a pad
+up again. F11 / Alt+Enter or a double-click toggles fullscreen. High scores
+live in the browser's localStorage.
+
+The pixel art, tiles, backdrops, logo, levels, weapon table and music scores
+are baked from the Python sources by `tools/export_web.py`. Run it again
+after changing any of them (`npm run assets` from `web/`). The baked files in
+`web/public/assets/` and `web/src/generated/` are committed, so building the
+web version needs only Node. The game logic (`entities`, `bosses`, `world`,
+`screens`) and the chip synth are hand-ported to `web/src/`. Change both
+versions when you change a rule.
+
 ## Controls
 
 | Action | Keyboard | Gamepad |
@@ -123,3 +155,7 @@ directory so test runs don't write to your real high-score table.
 | `bosses.py` | The three bosses |
 | `world.py` | A stage in play: spawning, collisions, camera, HUD |
 | `screens.py` | Attract mode, high scores, initials entry, continue, ending |
+
+The web port in `web/src/` mirrors these modules one-to-one (`input.ts` for
+`controls.py`, `game.ts` for `__init__.py`). `scores.ts` defines a
+`ScoreStore` interface, so a shared scoreboard can replace the local one.
