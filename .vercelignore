@@ -1,0 +1,7 @@
+# only web/ is deployed; keep local environments and build output out of the upload
+.venv/
+**/__pycache__/
+web/node_modules/
+web/dist/
+web/.env*
+shots/
