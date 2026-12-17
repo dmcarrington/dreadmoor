@@ -3,7 +3,7 @@ import { PAL, SCREEN_H } from "./config.js";
 import type { Game, Online, RunRecord } from "./game.js";
 import { fillAll, type Surf } from "./gfx.js";
 import type { Input } from "./input.js";
-import { fetchBoard, getSigner, hasExtension, shortNpub, submitRun, type BoardRow } from "./nostr.js";
+import { bestNoteText, fetchBoard, getSigner, hasExtension, shareBest, shortNpub, submitRun, type BoardRow, type Signer } from "./nostr.js";
 import { HowTo, ORDINALS, RAINBOW, Screen } from "./screens.js";
 import { PaidContinue, Shop } from "./screens-shop.js";
 import { paymentsReady } from "./zaps.js";
@@ -34,7 +34,7 @@ function refreshBoard(force = false) {
 
 // ---- post a run -----------------------------------------------------------
 
-type Phase = "ask" | "busy" | "done";
+type Phase = "ask" | "busy" | "done" | "share" | "sharing";
 
 export class PostScore extends Screen {
   choice = 0; // 0 yes, 1 no
@@ -42,6 +42,10 @@ export class PostScore extends Screen {
   lines: [string, typeof PAL.W][] = [];
   doneT = 0;
   ext = hasExtension();
+  signer: Signer | null = null;
+  /** a new personal best: offer to share it as a note */
+  best = 0;
+  shareChoice = 0; // 0 yes, 1 no
 
   constructor(game: Game, public name: string, public run: RunRecord, public next: () => void) {
     super(game);
@@ -62,16 +66,33 @@ export class PostScore extends Screen {
       }
     } else if (this.phase === "done") {
       this.doneT += 1;
+      if (this.best && this.doneT > 30 && this.startPressed(inp)) {
+        this.phase = "share";
+        this.t = 0;
+        return;
+      }
       if (this.doneT > 300 || (this.doneT > 30 && this.startPressed(inp))) this.next();
+    } else if (this.phase === "share") {
+      if (inp.pressed("left") || inp.pressed("right") || inp.pressed("up") || inp.pressed("down")) {
+        this.shareChoice ^= 1;
+        this.game.audio.play("move");
+      }
+      if (inp.pressed("back")) return this.next();
+      if (this.t > 15 && this.startPressed(inp)) {
+        this.game.audio.play("select");
+        if (this.shareChoice === 1) return this.next();
+        this.share();
+      }
     }
   }
 
   private async post() {
     this.phase = "busy";
     try {
-      const signer = await getSigner();
+      const signer = (this.signer = await getSigner());
       const res = await submitRun(this.run, this.name, signer);
       if (res.ok && res.improved) {
+        this.best = res.score;
         this.lines = [["VERIFIED AND POSTED!", PAL.E], [`${pad(res.score, 7)} IS ON THE BOARD`, PAL.W]];
         this.game.audio.play("checkpoint");
         refreshBoard(true);
@@ -83,6 +104,23 @@ export class PostScore extends Screen {
     } catch {
       this.lines = [["NOT POSTED", PAL.R], ["SIGNING WAS CANCELLED", PAL.W]];
     }
+    this.phase = "done";
+  }
+
+  private async share() {
+    this.phase = "sharing";
+    const best = this.best;
+    this.best = 0; // one note per best
+    try {
+      const n = await shareBest(this.signer ?? (await getSigner()), best);
+      this.lines = n
+        ? [["NOTE POSTED!", PAL.E], [`ON ${n} RELAY${n > 1 ? "S" : ""}`, PAL.W]]
+        : [["NOTE NOT POSTED", PAL.R], ["NO RELAY TOOK IT", PAL.W]];
+      if (n) this.game.audio.play("checkpoint");
+    } catch {
+      this.lines = [["NOTE NOT POSTED", PAL.R], ["SIGNING WAS CANCELLED", PAL.W]];
+    }
+    this.doneT = 0;
     this.phase = "done";
   }
 
@@ -101,9 +139,21 @@ export class PostScore extends Screen {
       const dots = ".".repeat(fdiv(this.t, 15) % 4);
       this.text(surf, ("CHECKING YOUR RUN" + dots).padEnd(20), 92, PAL.Y);
       if (this.ext) this.text(surf, "APPROVE THE REQUEST IN YOUR EXTENSION", 124, PAL.G);
+    } else if (this.phase === "share") {
+      this.text(surf, "A NEW PERSONAL BEST!", 68, RAINBOW[fdiv(this.t, 6) % RAINBOW.length]);
+      this.text(surf, "SHARE IT AS A NOTE ON NOSTR?", 84, PAL.C);
+      const blink = fdiv(this.t, 8) % 2 === 0;
+      this.text(surf, (this.shareChoice === 0 ? ">" : " ") + " YES", 102, this.shareChoice === 0 && blink ? PAL.Y : PAL.W, 1, 110);
+      this.text(surf, (this.shareChoice === 1 ? ">" : " ") + " NO", 102, this.shareChoice === 1 && blink ? PAL.Y : PAL.W, 1, 180);
+      this.text(surf, '"' + this.game.fontSafe(bestNoteText(this.best)) + '"', 126, PAL.G);
+      this.text(surf, "WITH THE DREADMOOR ICON ATTACHED", 140, PAL.g);
+      if (this.signer?.guest) this.text(surf, "POSTED FROM YOUR GUEST KEY", 154, PAL.g);
+    } else if (this.phase === "sharing") {
+      this.text(surf, "POSTING YOUR NOTE" + ".".repeat(fdiv(this.t, 15) % 4), 92, PAL.Y);
+      if (this.ext) this.text(surf, "APPROVE THE REQUEST IN YOUR EXTENSION", 124, PAL.G);
     } else {
       this.lines.forEach(([l, c], i) => this.text(surf, l, 84 + i * 14, c));
-      if (fdiv(this.t, 20) % 2) this.text(surf, "PRESS START", 150, PAL.g);
+      if (fdiv(this.t, 20) % 2) this.text(surf, this.best ? "PRESS START - SHARE IT?" : "PRESS START", 150, PAL.g);
     }
   }
 }
